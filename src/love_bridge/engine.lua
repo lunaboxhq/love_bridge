@@ -1,4 +1,4 @@
--- love_bridge's engine side: runs inside LÖVE, loaded by `luna.use("github.com/wux4an/love_bridge/love_bridge")`.
+-- love_bridge's engine side: runs inside LÖVE, loaded by `luna.use("github.com/lunaboxhq/love_bridge/love_bridge")`.
 -- It is core Lua (LuaJIT in LÖVE). `install(love)` offers LÖVE's API to the luna side through `luna.expose`, so
 -- luna-side code calls `require("love_bridge").window.getMode()` (see src/love_bridge.lua for the names).
 -- Call it once, in love.load; `luna.update()` belongs in love.update.

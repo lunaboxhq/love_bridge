@@ -49,7 +49,7 @@ local function say(name, ...)
 end
 
 function love.load()
-  local bridge = luna.use("github.com/wux4an/love_bridge/love_bridge")
+  local bridge = luna.use("github.com/lunaboxhq/love_bridge/love_bridge")
   local offered = bridge.install(love)
   table.sort(offered)
   say("offered", table.concat(offered, ","))
@@ -122,7 +122,7 @@ local function run_game()
   assert(init.ok, init.stderr)
   -- the package, laid out as `luna bridge add` leaves it: the luna side as a module, the engine side in the mirror
   write(project .. "/bridge/love_bridge.lua", assert(fs.read(root .. "/src/love_bridge.lua")))
-  write(project .. "/.luna/deps/github.com%2Fwux4an%2Flove_bridge/love_bridge/engine.lua",
+  write(project .. "/.luna/deps/github.com%2Flunaboxhq%2Flove_bridge/love_bridge/engine.lua",
     assert(fs.read(root .. "/src/love_bridge/engine.lua")))
   write(project .. "/bridge/ui.lua", UI)
   write(project .. "/conf.lua", CONF)

@@ -13,7 +13,7 @@ In the game's directory (a luna bridge project: `luna bridge init` once):
 
 ```sh
 luna bridge init
-luna bridge add github.com/wux4an/love_bridge
+luna bridge add github.com/lunaboxhq/love_bridge
 ```
 
 ## Use
@@ -25,7 +25,7 @@ In the game, once, in `love.load`; `luna.update()` belongs in `love.update`:
 local luna = require("luna")
 
 function love.load()
-  luna.use("github.com/wux4an/love_bridge/love_bridge").install(love)
+  luna.use("github.com/lunaboxhq/love_bridge/love_bridge").install(love)
 end
 
 function love.update(dt)

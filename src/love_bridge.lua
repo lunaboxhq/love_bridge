@@ -4,7 +4,7 @@
 --     local love = require("love_bridge")
 --     local width, height = love.window.getMode()
 --
--- In the game, once: `luna.use("github.com/wux4an/love_bridge/love_bridge").install(love)`.
+-- In the game, once: `luna.use("github.com/lunaboxhq/love_bridge/love_bridge").install(love)`.
 local bridge = require("@std.bridge")
 
 ---@class love_bridge.graphics
