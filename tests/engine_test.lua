@@ -65,6 +65,14 @@ function love.load()
   say("cpus", luna.call("ui.cpus") >= 1)
   say("bad", luna.call("ui.bad"))
   say("engine_sees", (love.filesystem.read("note.txt")))
+  say("append", luna.call("ui.append", "note.txt", "!"))
+  say("appended", luna.call("ui.read", "note.txt"))
+  say("mkdir", luna.call("ui.mkdir", "saves"))
+  say("items", luna.call("ui.items"))
+  say("remove", luna.call("ui.remove", "note.txt"))
+  say("gone", luna.call("ui.exists", "note.txt"))
+  say("identity", luna.call("ui.identity"))
+  say("avg", luna.call("ui.average") >= 0)
   job = luna.async("ui.os")
 end
 
@@ -88,6 +96,13 @@ function M.read(name) return (love.filesystem.read(name)) end
 function M.size(name) return love.filesystem.getInfo(name).size end
 function M.time() return love.call("timer.getTime") end
 function M.cpus() return love.system.getProcessorCount() end
+function M.append(name, data) return love.filesystem.append(name, data) end
+function M.mkdir(name) return love.filesystem.createDirectory(name) end
+function M.items() return table.concat(love.filesystem.getDirectoryItems(""), ",") end
+function M.remove(name) return love.filesystem.remove(name) end
+function M.exists(name) return love.filesystem.getInfo(name) ~= nil end
+function M.identity() return love.filesystem.getIdentity() end
+function M.average() return love.timer.getAverageDelta() end
 function M.bad()
   local ok, message = pcall(love.call, "nothing.here")
   return ok, message
@@ -170,6 +185,17 @@ else
     test.eq(seen.time, "true")
     test.eq(seen.cpus, "true")
     test.ok(seen.bad:find("LÖVE has no function nothing.here", 1, true), seen.bad)
+    test.eq(seen.append, "true")
+    test.eq(seen.appended, "from luna!")
+    test.eq(seen.mkdir, "true")
+    test.ok(seen.items:find("note.txt", 1, true), seen.items)
+    test.ok(seen.items:find("saves", 1, true), seen.items)
+    test.eq(seen.remove, "true")
+    test.eq(seen.gone, "false")
+    test.eq(seen.identity, "love_bridge_test")
+    test.eq(seen.avg, "true")
+    test.ok(seen.offered:find("love.filesystem.append", 1, true))
+    test.ok(not seen.offered:find("love.mouse.", 1, true), "mouse is off in the headless game")
     test.eq(seen.engine_sees, "from luna")
     test.eq(seen.async, "Linux")
   end)

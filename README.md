@@ -56,11 +56,10 @@ return M
 luna.call("scores.save", "ana", 120)
 ```
 
-What is offered: `graphics` (`print`, `getDimensions`, `getWidth`, `getHeight`, `setColor`, `setBackgroundColor`,
-`rectangle`, `circle`, `line`), `window` (`getMode`, `setMode`, `setTitle`, `getTitle`, `getDesktopDimensions`),
-`timer`, `keyboard.isDown`, `mouse`, `filesystem` (`getSaveDirectory`, `read`, `write`, `getInfo`), `system`,
-`audio` (`getVolume`, `setVolume`) and `event.quit`. A function whose LÖVE module is off is not offered. Any other
-function is `love.call("graphics.newFont", ...)`. `install` returns the names it offered.
+What is offered: `graphics`, `window`, `timer`, `keyboard`, `mouse`, `filesystem`, `system`, `audio` and
+`event.quit`, each with its commonly used functions: the full list with signatures is in
+[docs/API.md](docs/API.md). A function whose LÖVE module is off is not offered. Any other function is
+`love.call("graphics.newFont", ...)`. `install` returns the names it offered.
 
 Values cross by copy (see luna's bridge guide): a LÖVE object (an Image, a Font) stays in the game, and only its
 data travels.
@@ -71,6 +70,9 @@ data travels.
 |---|---|
 | `src/love_bridge.lua` | the luna side: LuaLS annotations of the API, `require("love_bridge")` |
 | `src/love_bridge/engine.lua` | the engine side: `luna.expose` of LÖVE's functions, loaded by `luna.use` |
+| `docs/API.md` | the API, module by module |
+| `scripts/` | `luna task engine`: downloads the pinned LÖVE |
+| `tests/engine_test.lua` | runs the real LÖVE headless with `luna bridge serve` |
 
 That is the contract of a bridge package (luna's `internals/specs/luna-bridge.md`): the engine side of a module `m` is
 `m/engine.lua`.
@@ -82,7 +84,7 @@ the game quits with `love.event.quit`), with `luna bridge serve` beside it:
 
 ```sh
 luna task engine     # downloads the pinned LÖVE into build/engine/ (once)
-luna test
+luna test            # or: luna task check (fmt + lint + test)
 ```
 
 `luna task engine` fetches the official release named in `scripts/pin.lua` (URL and sha256), checks the hash before
