@@ -2,26 +2,8 @@
 -- display) with `luna bridge serve` beside it, and calls go both ways. `luna task engine` downloads the pinned
 -- LÖVE first (scripts/pin.lua); without it, or when it cannot start here, the test is skipped with the reason.
 package.path = "scripts/?.lua;" .. package.path
-local env = require("@std.env")
-local fs = require("@std.fs")
-local pin = require("pin")
-local process = require("@std.process")
+local game = require("game")
 local test = require("@std.test")
-local time = require("@std.time")
-
-local root = assert(env.cwd())
-local luna = assert(env.executable())
-local love = root .. "/" .. pin.dir .. "/" .. pin.binary
-local libs = root .. "/" .. pin.dir .. "/" .. pin.libs
-
----Why LÖVE cannot run here, or nil.
-local function unavailable()
-  if not fs.is_file(love) then return "LÖVE " .. pin.version .. " is not downloaded: run `luna task engine`" end
-  local probe = process.run({ love, "--version" }, { clear_env = true, env = { LD_LIBRARY_PATH = libs }, timeout = 30 })
-  if not probe or not probe.ok then
-    return "LÖVE does not start on this machine: " .. tostring(probe and probe.stderr or "no result")
-  end
-end
 
 -- What LÖVE runs: no modules that need a display or a sound card.
 local CONF = [[
@@ -110,70 +92,14 @@ end
 return M
 ]]
 
----Waits until `fn()` is true, for up to `seconds`.
-local function wait(fn, what, seconds)
-  local deadline = time.monotonic() + seconds
-  while time.monotonic() < deadline do
-    local value = fn()
-    if value then return value end
-    time.sleep(0.05)
-  end
-  error("timed out waiting for " .. what)
-end
-
-local function write(path, text) assert(fs.write(path, text, { parents = true })) end
-
-local function run_game()
-  local project = assert(fs.realpath(assert(fs.temp_dir({ prefix = "love_bridge-" }))))
-  local base = {
-    LUNA_CACHE_DIR = project .. "/cache",
-    XDG_RUNTIME_DIR = project .. "/run",
-    HOME = project .. "/home",
-    XDG_DATA_HOME = project .. "/data",
-    LUNA_LANG = "en",
-  }
-  assert(fs.mkdir(project .. "/run", { parents = true, mode = "700" }))
-  local init = assert(process.run({ luna, "bridge", "init", project }, { clear_env = true, env = base, timeout = 60 }))
-  assert(init.ok, init.stderr)
-  -- the package, laid out as `luna bridge add` leaves it: the luna side as a module, the engine side in the mirror
-  write(project .. "/bridge/love_bridge.lua", assert(fs.read(root .. "/src/love_bridge.lua")))
-  write(project .. "/.luna/deps/github.com%2Flunaboxhq%2Flove_bridge/love_bridge/engine.lua",
-    assert(fs.read(root .. "/src/love_bridge/engine.lua")))
-  write(project .. "/bridge/ui.lua", UI)
-  write(project .. "/conf.lua", CONF)
-  write(project .. "/main.lua", MAIN)
-  local host = assert(process.spawn({ luna, "bridge", "serve" }, {
-    cwd = project, clear_env = true, env = base, stdin = "null", stdout = "pipe", stderr = "stdout", group = true,
-  }))
-  local ok, result = pcall(function()
-    wait(function()
-      for _, name in ipairs(fs.list(project .. "/run") or {}) do
-        if fs.exists(project .. "/run/" .. name .. "/token") then return true end
-      end
-    end, "the host to serve", 30)
-    local vars = { LD_LIBRARY_PATH = libs }
-    for name, value in pairs(base) do vars[name] = value end
-    return assert(process.run({ love, project }, { cwd = project, clear_env = true, env = vars, timeout = 90 }))
-  end)
-  pcall(function() host:kill("KILL") end)
-  pcall(function() host:wait() end)
-  assert(fs.remove(project, { recursive = true }))
-  if not ok then error(result, 0) end
-  return result
-end
-
-local reason = unavailable()
+local reason = game.unavailable()
 if reason then
   test.skip("LÖVE runs the bridge package, both ways (skipped: " .. reason .. ")")
 else
   test("LÖVE runs the bridge package, both ways", function()
-    local result = run_game()
+    local result = game.run({ conf = CONF, main = MAIN, ui = UI })
     test.eq(result.code, 0, result.stdout .. result.stderr)
-    local seen = {}
-    for line in result.stdout:gmatch("[^\n]+") do
-      local name, value = line:match("^@\t([^\t]+)\t?(.*)$")
-      if name then seen[name] = value end
-    end
+    local seen = game.parse(result.stdout)
     test.ok(seen.offered:find("love.filesystem.write", 1, true), result.stdout)
     test.ok(seen.offered:find("love.event.quit", 1, true))
     test.eq(seen.json, '{"a":1}')

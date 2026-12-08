@@ -5,7 +5,7 @@ LÖVE game keeps its own Lua (LuaJIT) and reaches luna's `@std` (JSON, SQLite, H
 package adds the other direction: luna-side code calls LÖVE's API (`love.window`, `love.filesystem`, `love.timer`…)
 with annotations, so the editor completes it.
 
-Tested against **LÖVE 11.5** (the official Linux x86_64 AppImage), headless.
+Tested against **LÖVE 11.5** (the official Linux x86_64 AppImage), headless and under a virtual screen (xvfb).
 
 ## Install
 
@@ -72,7 +72,9 @@ data travels.
 | `src/love_bridge/engine.lua` | the engine side: `luna.expose` of LÖVE's functions, loaded by `luna.use` |
 | `docs/API.md` | the API, module by module |
 | `scripts/` | `luna task engine`: downloads the pinned LÖVE |
+| `scripts/game.lua` | test helper: runs a LÖVE game beside `luna bridge serve` |
 | `tests/engine_test.lua` | runs the real LÖVE headless with `luna bridge serve` |
+| `tests/display_test.lua` | the same with window, graphics, keyboard, mouse, audio, under xvfb |
 
 That is the contract of a bridge package (luna's `internals/specs/luna-bridge.md`): the engine side of a module `m` is
 `m/engine.lua`.
@@ -92,6 +94,13 @@ it trusts anything, and unpacks the AppImage with its own `--appimage-extract` (
 under `build/engine/`. Without it the test is skipped, with the reason; it is skipped too when this machine cannot
 start LÖVE. The test checks calls both ways: the game calling luna (`luna.std`, `luna.call`, `luna.async`) and luna
 calling LÖVE through this package (system, filesystem, timer, a raised error).
+
+`tests/display_test.lua` runs LÖVE **with** a window, graphics, keyboard, mouse and audio, and calls every function
+of those modules from the luna side (colors and line width round trip, window mode/title/fullscreen, key repeat,
+scancodes, mouse position and visibility, the drawing primitives, audio volume). It starts LÖVE through
+`xvfb-run -a` (a virtual X screen, software rendering; audio on OpenAL's null device), so no display or sound card is
+needed, only the `xvfb` package (`apt install xvfb`). Without `xvfb-run` it is skipped, with the reason, and
+`luna task check` still passes. Nothing else to set: `luna test` runs it like the rest.
 
 ## License
 
