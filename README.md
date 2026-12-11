@@ -5,7 +5,7 @@ LÖVE game keeps its own Lua (LuaJIT) and reaches luna's `@std` (JSON, SQLite, H
 package adds the other direction: luna-side code calls LÖVE's API (`love.window`, `love.filesystem`, `love.timer`…)
 with annotations, so the editor completes it.
 
-Tested against **LÖVE 11.5** (the official Linux x86_64 AppImage), headless and under a virtual screen (xvfb).
+Tested against **LÖVE 11.5** (the official Linux x86_64 AppImage, macOS and Windows builds), headless and, on Linux, under a virtual screen (xvfb). CI runs it on all three systems with luna 0.2.0.
 
 ## Install
 
@@ -59,7 +59,8 @@ luna.call("scores.save", "ana", 120)
 What is offered: `graphics`, `window`, `timer`, `keyboard`, `mouse`, `filesystem`, `system`, `audio` and
 `event.quit`, each with its commonly used functions: the full list with signatures is in
 [docs/API.md](docs/API.md). A function whose LÖVE module is off is not offered. Any other function is
-`love.call("graphics.newFont", ...)`. `install` returns the names it offered.
+`love.call("graphics.newFont", ...)`. `install` returns the names it offered. It also gives luna's SDK LÖVE's own sleep (`luna.config{ sleep = love.timer.sleep }`),
+so the SDK waits for the host and for answers without using the CPU, on Windows too.
 
 Values cross by copy (see luna's bridge guide): a LÖVE object (an Image, a Font) stays in the game, and only its
 data travels.
@@ -89,8 +90,8 @@ luna task engine     # downloads the pinned LÖVE into build/engine/ (once)
 luna test            # or: luna task check (fmt + lint + test)
 ```
 
-`luna task engine` fetches the official release named in `scripts/pin.lua` (URL and sha256), checks the hash before
-it trusts anything, and unpacks the AppImage with its own `--appimage-extract` (no FUSE needed) into a new directory
+`luna task engine` fetches the official release for this system named in `scripts/pin.lua` (URL and sha256 per system), checks the hash before
+it trusts anything, and unpacks the AppImage with its own `--appimage-extract` (no FUSE needed; the zips of macOS and Windows with `@std.archive`) into a new directory
 under `build/engine/`. Without it the test is skipped, with the reason; it is skipped too when this machine cannot
 start LÖVE. The test checks calls both ways: the game calling luna (`luna.std`, `luna.call`, `luna.async`) and luna
 calling LÖVE through this package (system, filesystem, timer, a raised error).

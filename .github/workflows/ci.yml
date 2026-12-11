@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  LUNA_VERSION: "0.2.0"
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # LÖVE 11.5 ships an official build for each of these systems, and the test runs it headless
+        # (conf.lua turns off every module that needs a display or a sound card).
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install luna (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: sh
+        env:
+          LUNA_HOME: ${{ runner.temp }}/luna
+        run: |
+          curl -fsSL https://lunabox.netlify.app/install.sh | sh -s -- --version "$LUNA_VERSION"
+          echo "$LUNA_HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Install luna (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          LUNA_HOME: ${{ runner.temp }}\luna
+        run: |
+          Invoke-WebRequest https://lunabox.netlify.app/install.ps1 -OutFile "$env:RUNNER_TEMP\install.ps1"
+          & "$env:RUNNER_TEMP\install.ps1" -Version $env:LUNA_VERSION -NoPath
+          "$env:LUNA_HOME\current" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - run: luna version
+
+      # The engine is pinned by URL and sha256 in scripts/pin.lua: the cache is keyed by that file.
+      - name: Cache the engine
+        uses: actions/cache@v4
+        with:
+          path: build/engine
+          key: engine-${{ runner.os }}-${{ hashFiles('scripts/pin.lua') }}
+
+      # The display test runs LÖVE under a virtual screen (xvfb-run). macOS and Windows have no xvfb-run: there the
+      # test is skipped with that reason, and the headless test runs on all three systems.
+      - name: Install xvfb
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - run: luna task engine
+
+      - run: luna test

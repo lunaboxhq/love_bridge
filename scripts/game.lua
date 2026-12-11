@@ -11,14 +11,30 @@ local M = {}
 local root = assert(env.cwd())
 M.root = root
 M.luna = assert(env.executable())
-M.love = root .. "/" .. pin.dir .. "/" .. pin.binary
-M.libs = root .. "/" .. pin.dir .. "/" .. pin.libs
+M.system = pin.systems[env.os]
+local windows = env.os == "windows"
+M.love = M.system and root .. "/" .. pin.dir .. "/" .. M.system.binary
+M.libs = M.system and M.system.libs and root .. "/" .. pin.dir .. "/" .. M.system.libs
+
+---What a program of the system always has (a Windows program wants SYSTEMROOT and its friends), plus `extra`.
+local function system_vars(extra)
+  local vars = {}
+  if windows then
+    local windir = (os.getenv("SYSTEMROOT") or "C:\\Windows"):gsub("/", "\\")
+    vars.SYSTEMROOT, vars.windir = windir, windir
+    vars.COMSPEC = windir .. "\\System32\\cmd.exe"
+    vars.PATH = windir .. "\\System32;" .. windir
+  end
+  for name, value in pairs(extra or {}) do vars[name] = value end
+  return vars
+end
 
 ---Why LÖVE cannot run here, or nil.
 function M.unavailable()
+  if not M.system then return "no LÖVE is pinned for " .. env.os end
   if not fs.is_file(M.love) then return "LÖVE " .. pin.version .. " is not downloaded: run `luna task engine`" end
   local probe = process.run({ M.love, "--version" }, {
-    clear_env = true, env = { LD_LIBRARY_PATH = M.libs }, timeout = 30,
+    clear_env = true, env = system_vars(M.libs and { LD_LIBRARY_PATH = M.libs }), timeout = 30,
   })
   if not probe or not probe.ok then
     return "LÖVE does not start on this machine: " .. tostring(probe and probe.stderr or "no result")
@@ -41,7 +57,7 @@ local function write(path, text) assert(fs.write(path, text, { parents = true })
 ---Parses the `@\tname\tvalue` lines a game prints into a table.
 function M.parse(stdout)
   local seen = {}
-  for line in stdout:gmatch("[^\n]+") do
+  for line in stdout:gsub("\r", ""):gmatch("[^\n]+") do
     local name, value = line:match("^@\t([^\t]+)\t?(.*)$")
     if name then seen[name] = value end
   end
@@ -53,14 +69,22 @@ end
 function M.run(files, opts)
   opts = opts or {}
   local project = assert(fs.realpath(assert(fs.temp_dir({ prefix = "love_bridge-" }))))
-  local base = {
+  -- the host's directory is under the cache (`<cache>/run`) on every system
+  local base = system_vars({
     LUNA_CACHE_DIR = project .. "/cache",
-    XDG_RUNTIME_DIR = project .. "/run",
     HOME = project .. "/home",
+    USERPROFILE = project .. "/home",
+    APPDATA = project .. "/appdata",
+    LOCALAPPDATA = project .. "/localappdata",
+    TEMP = project .. "/tmp",
+    TMP = project .. "/tmp",
+    TMPDIR = project .. "/tmp",
     XDG_DATA_HOME = project .. "/data",
     LUNA_LANG = "en",
-  }
-  assert(fs.mkdir(project .. "/run", { parents = true, mode = "700" }))
+  })
+  for _, name in ipairs({ "home", "appdata", "localappdata", "tmp", "data", "cache" }) do
+    assert(fs.mkdir(project .. "/" .. name, { parents = true }))
+  end
   local init = assert(process.run({ M.luna, "bridge", "init", project }, { clear_env = true, env = base, timeout = 60 }))
   assert(init.ok, init.stderr)
   -- the package, laid out as `luna bridge add` leaves it: the luna side as a module, the engine side in the mirror
@@ -75,11 +99,11 @@ function M.run(files, opts)
   }))
   local ok, result = pcall(function()
     wait(function()
-      for _, name in ipairs(fs.list(project .. "/run") or {}) do
-        if fs.exists(project .. "/run/" .. name .. "/token") then return true end
+      for _, name in ipairs(fs.list(project .. "/cache/run") or {}) do
+        if fs.exists(project .. "/cache/run/" .. name .. "/token") then return true end
       end
     end, "the host to serve", 30)
-    local vars = { LD_LIBRARY_PATH = M.libs }
+    local vars = system_vars(M.libs and { LD_LIBRARY_PATH = M.libs })
     for name, value in pairs(base) do vars[name] = value end
     for name, value in pairs(opts.env or {}) do vars[name] = value end
     local command = {}

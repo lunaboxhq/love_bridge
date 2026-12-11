@@ -104,7 +104,7 @@ else
     test.ok(seen.offered:find("love.event.quit", 1, true))
     test.eq(seen.json, '{"a":1}')
     test.eq(seen.trim, "hi")
-    test.eq(seen.os, "Linux")
+    test.eq(seen.os, game.system.os_name)
     test.eq(seen.write, "true")
     test.eq(seen.read, "from luna")
     test.eq(seen.size, "9")
@@ -123,6 +123,6 @@ else
     test.ok(seen.offered:find("love.filesystem.append", 1, true))
     test.ok(not seen.offered:find("love.mouse.", 1, true), "mouse is off in the headless game")
     test.eq(seen.engine_sees, "from luna")
-    test.eq(seen.async, "Linux")
+    test.eq(seen.async, game.system.os_name)
   end)
 end

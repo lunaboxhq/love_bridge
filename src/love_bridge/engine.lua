@@ -45,6 +45,11 @@ local M = {}
 function M.install(love)
   love = love or rawget(_G, "love")
   assert(love, "love_bridge: LÖVE's table `love` is not there yet (call install from love.load)")
+  -- The SDK waits (for the host to start, for an answer) with LÖVE's own sleep: it uses no CPU on any system, and
+  -- on Windows plain Lua has nothing else to wait with.
+  if type(love.timer) == "table" and type(love.timer.sleep) == "function" then
+    luna.config({ sleep = love.timer.sleep })
+  end
   local offered = {}
   for _, name in ipairs(NAMES) do
     local fn = lookup(love, name)
